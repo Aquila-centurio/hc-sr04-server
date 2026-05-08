@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>HC-SR04</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: monospace; background: #1e1e1e; color: #eee; padding: 20px; margin: 0; }
+    h2 { color: #7ec8e3; margin-bottom: 4px; }
+    #distance { font-size: 3.5em; color: #7ec8e3; font-weight: bold; }
+    #movement { color: #ff6b6b; font-size: 1.4em; min-height: 1.8em; }
+    .charts { display: flex; flex-direction: column; gap: 16px; margin-top: 20px; }
+    .chart-box { background: #2d2d2d; border-radius: 8px; padding: 12px; }
+    .chart-box h3 { margin: 0 0 8px 0; color: #aaa; font-size: 0.9em; text-transform: uppercase; letter-spacing: 1px; }
+    table { border-collapse: collapse; margin-top: 20px; width: 400px; }
+    td, th { border: 1px solid #444; padding: 6px 12px; text-align: center; }
+    th { background: #333; color: #aaa; }
+    tr:nth-child(even) { background: #2a2a2a; }
+  </style>
+</head>
+<body>
+  <h2>HC-SR04 монитор</h2>
+  <div id="distance">— см</div>
+  <div id="movement"></div>
+
+  <div class="charts">
+    <div class="chart-box">
+      <h3>Расстояние, см</h3>
+      <canvas id="chartDist" height="100"></canvas>
+    </div>
+    <div class="chart-box">
+      <h3>Движение</h3>
+      <canvas id="chartMove" height="60"></canvas>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th>Время</th><th>Расстояние, см</th><th>Движение</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <script>
+    const distChart = new Chart(document.getElementById('chartDist').getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          data: [],
+          borderColor: '#7ec8e3',
+          backgroundColor: 'rgba(126,200,227,0.08)',
+          tension: 0.3,
+          pointRadius: 2,
+          fill: true,
+        }]
+      },
+      options: {
+        animation: false,
+        scales: {
+          y: { min: 0, ticks: { color: '#aaa' }, grid: { color: '#333' } },
+          x: { ticks: { color: '#aaa', maxTicksLimit: 10 }, grid: { color: '#333' } }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+
+    const moveChart = new Chart(document.getElementById('chartMove').getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          data: [],
+          borderColor: '#ff6b6b',
+          backgroundColor: 'rgba(255,107,107,0.08)',
+          tension: 0.0,
+          pointRadius: 2,
+          stepped: true,
+          fill: true,
+        }]
+      },
+      options: {
+        animation: false,
+        scales: {
+          y: {
+            min: 0, max: 1,
+            ticks: {
+              color: '#aaa',
+              callback: v => v === 1 ? 'движение' : 'покой'
+            },
+            grid: { color: '#333' }
+          },
+          x: { ticks: { color: '#aaa', maxTicksLimit: 10 }, grid: { color: '#333' } }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+
+    let lastTime = '';
+
+    async function update() {
+      const res = await fetch('/api/readings');
+      const data = await res.json();
+      if (!data.length) return;
+
+      const last = data[data.length - 1];
+      if (last.time === lastTime) return;
+      lastTime = last.time;
+
+      document.getElementById('distance').textContent = last.distance + ' см';
+      const mv = document.getElementById('movement');
+      if (last.changed) {
+        mv.textContent = '⚡ ДВИЖЕНИЕ';
+        setTimeout(() => { mv.textContent = ''; }, 2000);
+      }
+
+      const slice = data.slice(-60);
+      const labels = slice.map(r => r.time);
+
+      distChart.data.labels = labels;
+      distChart.data.datasets[0].data = slice.map(r => r.distance);
+      distChart.update();
+
+      moveChart.data.labels = labels;
+      moveChart.data.datasets[0].data = slice.map(r => r.changed ? 1 : 0);
+      moveChart.update();
+
+      document.getElementById('tbody').innerHTML = [...data].reverse().slice(0, 20).map(r =>
+        `<tr>
+          <td>${r.time}</td>
+          <td>${r.distance}</td>
+          <td>${r.changed ? '🔴' : '—'}</td>
+        </tr>`
+      ).join('');
+    }
+
+    setInterval(update, 500);
+    update();
+  </script>
+</body>
+</html>

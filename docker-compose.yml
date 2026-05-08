@@ -1,0 +1,12 @@
+services:
+  sensor-server:
+    image: python:3.12-slim
+    container_name: hc-sr04-server
+    working_dir: /app
+    volumes:
+      - ./:/app
+    ports:
+      - "5000:5000"
+    command: >
+      sh -c "pip install -r requirements.txt -q && python server.py"
+    restart: unless-stopped
