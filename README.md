@@ -35,3 +35,8 @@ const char* url1  = "https://web-production-2efdc.up.railway.app/data";
 | ECHO    | GPIO 3   |
 ```
 https://web-production-2efdc.up.railway.app/
+
+
+
+-----
+В папке Локал код платы для локального сайта
