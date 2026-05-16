@@ -1,0 +1,5 @@
+--flash-mode dio --flash-freq 80m --flash-size 4MB
+0x0 test1_copy_20260507191035.ino.bootloader.bin
+0x8000 test1_copy_20260507191035.ino.partitions.bin
+0xe000 boot_app0.bin
+0x10000 test1_copy_20260507191035.ino.bin
